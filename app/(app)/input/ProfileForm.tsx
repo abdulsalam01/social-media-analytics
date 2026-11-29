@@ -6,6 +6,7 @@ import { saveProfileInsight } from "./actions";
 import { useToast } from "@/components/Toast";
 import type { Account } from "@/lib/db";
 import { todayISO, cn, fmtNum } from "@/lib/utils";
+import { DailyFields, readDaily } from "@/components/TikTokFields";
 import DateField from "@/components/DateField";
 
 export default function ProfileForm({ account }: { account: Account }) {
@@ -22,8 +23,11 @@ export default function ProfileForm({ account }: { account: Account }) {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
+    const metrics = isTT ? readDaily(new FormData(form)) : {};
     start(async () => {
       const res = await saveProfileInsight({
+        ...metrics,
         account_id: account.id,
         date,
         visit_per_day: Number(visit || 0),
@@ -35,6 +39,7 @@ export default function ProfileForm({ account }: { account: Account }) {
       setVisit("");
       setReach("");
       setDelta("");
+      form.reset();
       router.refresh();
     });
   }
@@ -61,6 +66,7 @@ export default function ProfileForm({ account }: { account: Account }) {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {isTT && <DailyFields />}
         <DateField
           label="Tanggal"
           value={date}

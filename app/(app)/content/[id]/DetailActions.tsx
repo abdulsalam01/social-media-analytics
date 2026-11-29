@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { Account, ContentInsight } from "@/lib/db";
 import { updateContentInsight, deleteContentInsight } from "@/app/(app)/input/actions";
 import { useToast } from "@/components/Toast";
+import { RetentionFields, readRetention } from "@/components/TikTokFields";
 import DateField from "@/components/DateField";
 
 export default function DetailActions({
@@ -42,8 +43,10 @@ export default function DetailActions({
 
   function onSave(e: React.FormEvent) {
     e.preventDefault();
+    const data = new FormData(e.currentTarget as HTMLFormElement);
     start(async () => {
       const res = await updateContentInsight({
+        ...(isTT ? readRetention(data) : {}),
         id: content.id,
         account_id: account.id,
         post_date: f.post_date,
@@ -109,6 +112,7 @@ export default function DetailActions({
                 <label className="label !text-xs">Link Post</label>
                 <input className="input" value={f.link} onChange={(e) => up("link", e.target.value)} placeholder="https://..." />
               </div>
+              {isTT && <RetentionFields values={content} />}
               <NumField label="Like" v={f.likes} on={(v) => up("likes", v)} />
               <NumField label="Comment" v={f.comments} on={(v) => up("comments", v)} />
               <NumField label="Share" v={f.shares} on={(v) => up("shares", v)} />

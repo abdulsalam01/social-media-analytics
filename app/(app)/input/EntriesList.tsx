@@ -6,6 +6,7 @@ import { Pencil, Trash2, ChevronLeft, ChevronRight, ExternalLink, Calendar, PenS
 import type { Account } from "@/lib/db";
 import { fmtDate, fmtNum, fmtPct, fmtRelative, fmtDateTime, cn } from "@/lib/utils";
 import { useToast } from "@/components/Toast";
+import { DailyFields, readDaily, RetentionFields, readRetention } from "@/components/TikTokFields";
 import DateField from "@/components/DateField";
 import {
   deleteProfileInsight, deleteContentInsight,
@@ -13,11 +14,13 @@ import {
 } from "./actions";
 
 type Profile = {
+  daily_likes: number | null; daily_comments: number | null; daily_shares: number | null;
   id: number; date: string; visit_per_day: number; reach_per_day: number;
   followers: number; followers_growth: number; new_followers: number;
   created_at: string; updated_at: string;
 };
 type Content = {
+  avg_watch_seconds: number | null; completion_pct: number | null;
   id: number; post_date: string; title: string | null; link: string | null; likes: number; comments: number; shares: number; saves: number;
   reposts: number; reach: number; plays: number; engagement: number; engagement_rate: number;
   profile_visit: number; follows: number; impression: number; created_at: string; updated_at: string;
@@ -202,8 +205,10 @@ function EditProfileModal({ account, entry, isTT, onClose }: { account: Account;
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const data = new FormData(e.currentTarget as HTMLFormElement);
     start(async () => {
       const res = await updateProfileInsight({
+        ...(isTT ? readDaily(data) : {}),
         id: entry.id,
         account_id: account.id,
         date,
@@ -222,6 +227,7 @@ function EditProfileModal({ account, entry, isTT, onClose }: { account: Account;
     <Modal onClose={onClose} title="Edit Data Profil Harian">
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
+          {isTT && <DailyFields values={entry} />}
           <DateField compact label="Tanggal" value={date} onChange={setDate} required />
           <div>
             <label className="label !text-xs">Penambahan / Pengurangan Follower</label>
@@ -351,8 +357,10 @@ function EditContentModal({ account, entry, isTT, onClose }: { account: Account;
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const data = new FormData(e.currentTarget as HTMLFormElement);
     start(async () => {
       const res = await updateContentInsight({
+        ...(isTT ? readRetention(data, "edit") : {}),
         id: entry.id,
         account_id: account.id,
         post_date: f.post_date,
@@ -383,6 +391,7 @@ function EditContentModal({ account, entry, isTT, onClose }: { account: Account;
           <div className="col-span-2"><DateField compact label="Tanggal Post" value={f.post_date} onChange={(v) => up("post_date", v)} required /></div>
           <div className="col-span-2"><label className="label !text-xs">Judul (opsional)</label><input className="input" value={f.title} onChange={(e) => up("title", e.target.value)} placeholder="Promo Ramadan Diskon 50%" maxLength={200} /></div>
           <div className="col-span-4"><label className="label !text-xs">Link</label><input className="input" value={f.link} onChange={(e) => up("link", e.target.value)} placeholder="https://..." /></div>
+          {isTT && <RetentionFields values={entry} prefix="edit" />}
           <NumField label="Like" v={f.likes} on={(v) => up("likes", v)} />
           <NumField label="Comment" v={f.comments} on={(v) => up("comments", v)} />
           <NumField label="Share" v={f.shares} on={(v) => up("shares", v)} />

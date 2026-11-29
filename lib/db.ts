@@ -180,6 +180,8 @@ export type ProfileInsight = {
 };
 
 export type ContentInsight = {
+  avg_watch_seconds: number | null;
+  completion_pct: number | null;
   id: number;
   account_id: number;
   post_date: string;

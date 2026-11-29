@@ -6,9 +6,11 @@ import { saveContentRows } from "./actions";
 import { useToast } from "@/components/Toast";
 import type { Account } from "@/lib/db";
 import { todayISO } from "@/lib/utils";
+import { RetentionFields, readRetention } from "@/components/TikTokFields";
 import DateField from "@/components/DateField";
 
 type Row = {
+  rowKey: number;
   post_date: string;
   title: string;
   link: string;
@@ -24,7 +26,8 @@ type Row = {
   plays: string;
 };
 
-const emptyRow = (): Row => ({
+const emptyRow = (rowKey = 0): Row => ({
+  rowKey,
   post_date: todayISO(),
   title: "",
   link: "",
@@ -51,7 +54,7 @@ export default function ContentForm({ account }: { account: Account }) {
     setRows((r) => r.map((row, idx) => (idx === i ? { ...row, ...patch } : row)));
   }
   function addRow() {
-    setRows((r) => [...r, emptyRow()]);
+    setRows((r) => [...r, emptyRow(r[r.length - 1].rowKey + 1)]);
   }
   function removeRow(i: number) {
     setRows((r) => (r.length === 1 ? r : r.filter((_, idx) => idx !== i)));
@@ -59,8 +62,11 @@ export default function ContentForm({ account }: { account: Account }) {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
+    const data = new FormData(form);
     start(async () => {
       const payload = rows.map((r) => ({
+        ...(isTT ? readRetention(data, "row" + r.rowKey) : {}),
         account_id: account.id,
         post_date: r.post_date,
         title: r.title || null,
@@ -79,7 +85,8 @@ export default function ContentForm({ account }: { account: Account }) {
       const res = await saveContentRows(payload);
       if (!res.ok) return toast("error", res.error);
       toast("success", `${res.count} konten tersimpan!`);
-      setRows([emptyRow()]);
+      setRows([emptyRow(rows[rows.length - 1].rowKey + 1)]);
+      form.reset();
       router.refresh();
     });
   }
@@ -95,7 +102,7 @@ export default function ContentForm({ account }: { account: Account }) {
 
       <div className="space-y-4">
         {rows.map((r, i) => (
-          <div key={i} className="rounded-xl border border-slate-200 p-4 bg-slate-50/50">
+          <div key={r.rowKey} className="rounded-xl border border-slate-200 p-4 bg-slate-50/50">
             <div className="flex items-center justify-between mb-3">
               <div className="text-sm font-semibold text-slate-700">Konten #{i + 1}</div>
               {rows.length > 1 && (
@@ -120,6 +127,7 @@ export default function ContentForm({ account }: { account: Account }) {
                 <label className="label !text-xs">Link Konten (opsional)</label>
                 <input className="input" value={r.link} onChange={(e) => updateRow(i, { link: e.target.value })} placeholder="https://..." />
               </div>
+              {isTT && <RetentionFields prefix={"row" + r.rowKey} />}
               <NumField label="Like" value={r.likes} onChange={(v) => updateRow(i, { likes: v })} />
               <NumField label="Comment" value={r.comments} onChange={(v) => updateRow(i, { comments: v })} />
               <NumField label="Share" value={r.shares} onChange={(v) => updateRow(i, { shares: v })} />

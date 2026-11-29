@@ -5,11 +5,22 @@ import { requireRole } from "@/lib/session";
 import { auditLog } from "@/lib/auth";
 import { getAccountIdForContent, getAccountIdForProfile, hasAccountAccess } from "@/lib/account-access";
 
+const optionalCount = z.number().int().safe().nonnegative().nullable().optional();
+function dailyPlatform(row: { daily_likes?: number | null; daily_comments?: number | null; daily_shares?: number | null }) {
+  if (row.daily_likes !== undefined || row.daily_comments !== undefined || row.daily_shares !== undefined) return "tiktok" as const;
+}
+function hasRetention(row: { avg_watch_seconds?: number | null; completion_pct?: number | null }) {
+  return row.avg_watch_seconds !== undefined || row.completion_pct !== undefined;
+}
+
 const ProfileSchema = z.object({
   account_id: z.number().int().positive(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal salah"),
   visit_per_day: z.number().int().min(0),
   reach_per_day: z.number().int().min(0),
+  daily_likes: optionalCount,
+  daily_comments: optionalCount,
+  daily_shares: optionalCount,
   new_followers: z.number().int().default(0), // signed: + adds, - subtracts
 });
 
@@ -22,7 +33,7 @@ export async function saveProfileInsight(input: unknown) {
   const p = ProfileSchema.safeParse(input);
   if (!p.success) return { ok: false as const, error: p.error.issues[0]?.message ?? "Data tidak valid" };
   const { account_id, date, visit_per_day, reach_per_day, new_followers } = p.data;
-  if (!(await hasAccountAccess(user, account_id))) return { ok: false as const, error: "Kamu tidak punya akses ke akun ini" };
+  if (!(await hasAccountAccess(user, account_id, dailyPlatform(p.data)))) return { ok: false as const, error: "Kamu tidak punya akses ke akun ini" };
 
   const prev = await dbGet<{ followers: number }>(
     `SELECT COALESCE(
@@ -37,16 +48,19 @@ export async function saveProfileInsight(input: unknown) {
   const growth = new_followers;
 
   await dbRun(
-    `INSERT INTO profile_insight (account_id, date, visit_per_day, reach_per_day, followers, followers_growth, new_followers, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+    `INSERT INTO profile_insight (account_id, date, visit_per_day, reach_per_day, followers, followers_growth, new_followers, daily_likes, daily_comments, daily_shares, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
      ON CONFLICT(account_id, date) DO UPDATE SET
        visit_per_day = excluded.visit_per_day,
        reach_per_day = excluded.reach_per_day,
        followers = excluded.followers,
        followers_growth = excluded.followers_growth,
        new_followers = excluded.new_followers,
+       daily_likes = COALESCE(excluded.daily_likes, profile_insight.daily_likes),
+       daily_comments = COALESCE(excluded.daily_comments, profile_insight.daily_comments),
+       daily_shares = COALESCE(excluded.daily_shares, profile_insight.daily_shares),
        updated_at = datetime('now')`,
-    [account_id, date, visit_per_day, reach_per_day, followers, growth, new_followers]
+    [account_id, date, visit_per_day, reach_per_day, followers, growth, new_followers, p.data.daily_likes ?? null, p.data.daily_comments ?? null, p.data.daily_shares ?? null]
   );
 
   await auditLog(user.id, "upsert", "profile_insight", account_id, { date, delta: new_followers });
@@ -67,6 +81,8 @@ const ContentRowSchema = z.object({
   follows: z.number().int().min(0),
   reach: z.number().int().min(0),
   impression: z.number().int().min(0),
+  avg_watch_seconds: z.number().finite().nonnegative().nullable().optional(),
+  completion_pct: z.number().finite().min(0).max(100).nullable().optional(),
   plays: z.number().int().min(0),
 });
 
@@ -75,8 +91,9 @@ export async function saveContentRows(input: unknown) {
   const parsed = z.array(ContentRowSchema).min(1).max(200).safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Data konten tidak valid" };
   const accountIds = [...new Set(parsed.data.map((row) => row.account_id))];
+  const tiktokAccounts = new Set(parsed.data.filter(hasRetention).map(row => row.account_id));
   for (const accountId of accountIds) {
-    if (!(await hasAccountAccess(user, accountId))) return { ok: false as const, error: "Kamu tidak punya akses ke salah satu akun" };
+    if (!(await hasAccountAccess(user, accountId, tiktokAccounts.has(accountId) ? "tiktok" : undefined))) return { ok: false as const, error: "Kamu tidak punya akses ke salah satu akun" };
   }
 
   await dbTx(async (tx) => {
@@ -86,10 +103,10 @@ export async function saveContentRows(input: unknown) {
       const rate = denom > 0 ? engagement / denom : 0;
       await txRun(tx,
         `INSERT INTO content_insight
-         (account_id, post_date, title, link, profile_visit, likes, comments, shares, saves, reposts, follows, reach, impression, plays, engagement, engagement_rate, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
+         (account_id, post_date, title, link, profile_visit, likes, comments, shares, saves, reposts, follows, reach, impression, plays, engagement, engagement_rate, avg_watch_seconds, completion_pct, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
         [r.account_id, r.post_date, r.title ?? null, r.link, r.profile_visit, r.likes, r.comments,
-         r.shares, r.saves, r.reposts, r.follows, r.reach, r.impression, r.plays, engagement, rate]
+         r.shares, r.saves, r.reposts, r.follows, r.reach, r.impression, r.plays, engagement, rate, r.avg_watch_seconds ?? null, r.completion_pct ?? null]
       );
     }
   });
@@ -105,7 +122,7 @@ export async function updateProfileInsight(input: unknown) {
   const p = ProfileUpdateSchema.safeParse(input);
   if (!p.success) return { ok: false as const, error: p.error.issues[0]?.message ?? "Data tidak valid" };
   const { id, account_id, date, visit_per_day, reach_per_day, new_followers } = p.data;
-  if (!(await hasAccountAccess(user, account_id))) return { ok: false as const, error: "Kamu tidak punya akses ke akun ini" };
+  if (!(await hasAccountAccess(user, account_id, dailyPlatform(p.data)))) return { ok: false as const, error: "Kamu tidak punya akses ke akun ini" };
 
   const prev = await dbGet<{ followers: number }>(
     `SELECT COALESCE(
@@ -121,9 +138,12 @@ export async function updateProfileInsight(input: unknown) {
 
   const res = await dbRun(
     `UPDATE profile_insight
-     SET date = ?, visit_per_day = ?, reach_per_day = ?, followers = ?, followers_growth = ?, new_followers = ?, updated_at = datetime('now')
+     SET date = ?, visit_per_day = ?, reach_per_day = ?, followers = ?, followers_growth = ?, new_followers = ?, daily_likes = CASE WHEN ? THEN ? ELSE daily_likes END, daily_comments = CASE WHEN ? THEN ? ELSE daily_comments END, daily_shares = CASE WHEN ? THEN ? ELSE daily_shares END, updated_at = datetime('now')
      WHERE id = ? AND account_id = ?`,
-    [date, visit_per_day, reach_per_day, followers, growth, new_followers, id, account_id]
+    [date, visit_per_day, reach_per_day, followers, growth, new_followers,
+     Number(p.data.daily_likes !== undefined), p.data.daily_likes ?? null,
+     Number(p.data.daily_comments !== undefined), p.data.daily_comments ?? null,
+     Number(p.data.daily_shares !== undefined), p.data.daily_shares ?? null, id, account_id]
   );
   if (res.changes === 0) return { ok: false as const, error: "Data tidak ditemukan" };
   await auditLog(user.id, "update", "profile_insight", id, { date });
@@ -147,7 +167,7 @@ export async function updateContentInsight(input: unknown) {
   const p = ContentUpdateSchema.safeParse(input);
   if (!p.success) return { ok: false as const, error: "Data konten tidak valid" };
   const r = p.data;
-  if (!(await hasAccountAccess(user, r.account_id))) return { ok: false as const, error: "Kamu tidak punya akses ke akun ini" };
+  if (!(await hasAccountAccess(user, r.account_id, hasRetention(r) ? "tiktok" : undefined))) return { ok: false as const, error: "Kamu tidak punya akses ke akun ini" };
   const engagement = r.likes + r.comments + r.shares + r.saves + r.reposts;
   const denom = r.reach > 0 ? r.reach : r.plays;
   const rate = denom > 0 ? engagement / denom : 0;
@@ -155,11 +175,11 @@ export async function updateContentInsight(input: unknown) {
     `UPDATE content_insight SET
        post_date = ?, title = ?, link = ?, profile_visit = ?, likes = ?, comments = ?,
        shares = ?, saves = ?, reposts = ?, follows = ?, reach = ?, impression = ?, plays = ?,
-       engagement = ?, engagement_rate = ?, updated_at = datetime('now')
+       engagement = ?, engagement_rate = ?, avg_watch_seconds = CASE WHEN ? THEN ? ELSE avg_watch_seconds END, completion_pct = CASE WHEN ? THEN ? ELSE completion_pct END, updated_at = datetime('now')
      WHERE id = ? AND account_id = ?`,
     [r.post_date, r.title ?? null, r.link, r.profile_visit, r.likes, r.comments,
      r.shares, r.saves, r.reposts, r.follows, r.reach, r.impression, r.plays,
-     engagement, rate, r.id, r.account_id]
+     engagement, rate, Number(r.avg_watch_seconds !== undefined), r.avg_watch_seconds ?? null, Number(r.completion_pct !== undefined), r.completion_pct ?? null, r.id, r.account_id]
   );
   if (res.changes === 0) return { ok: false as const, error: "Data tidak ditemukan" };
   await auditLog(user.id, "update", "content_insight", r.id, { post_date: r.post_date });

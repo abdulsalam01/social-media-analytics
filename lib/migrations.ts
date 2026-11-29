@@ -1,3 +1,4 @@
+import { tiktokColumns } from "./tiktok-columns";
 import type { Client } from "@libsql/client";
 
 /**
@@ -173,6 +174,7 @@ const TABLE_STATEMENTS = [
 ] as const;
 
 const ADDITIVE_COLUMNS = [
+  ...tiktokColumns,
   { table: "accounts", column: "initial_followers", definition: "initial_followers INTEGER NOT NULL DEFAULT 0" },
   { table: "accounts", column: "scrape_enabled", definition: "scrape_enabled INTEGER NOT NULL DEFAULT 0" },
   { table: "accounts", column: "scrape_url", definition: "scrape_url TEXT" },

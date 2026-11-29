@@ -6,6 +6,7 @@ import { fmtNum, fmtPct, fmtDate } from "@/lib/utils";
 import PlatformBadge from "@/components/PlatformBadge";
 import EmptyState from "@/components/EmptyState";
 import AccountPicker from "@/components/AccountPicker";
+import TikTokReportCard from "./TikTokReportCard";
 import PrintButton from "./PrintButton";
 import PeriodPicker from "./PeriodPicker";
 import ReportSubNav from "./ReportSubNav";
@@ -16,7 +17,7 @@ import FollowerImpactCard from "@/components/FollowerImpactCard";
 
 export const dynamic = "force-dynamic";
 
-type Mode = "day" | "week" | "month" | "range";
+type Mode = "day" | "week" | "month" | "year" | "range";
 
 function resolvePeriod(mode: Mode, week: string, month: string, from: string, to: string): { from: string; to: string; label: string; prevFrom: string; prevTo: string } {
   const shift = (iso: string, days: number) => {
@@ -24,6 +25,11 @@ function resolvePeriod(mode: Mode, week: string, month: string, from: string, to
     d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 10);
   };
+  if (mode === "year") {
+    const year = month.slice(0, 4);
+    const prev = String(Number(year) - 1);
+    return { from: `${year}-01-01`, to: `${year}-12-31`, prevFrom: `${prev}-01-01`, prevTo: `${prev}-12-31`, label: `Tahun ${year}` };
+  }
   if (mode === "day") {
     const day = isValidISODate(from) ? from : todayInTimeZone();
     return { from: day, to: day, label: `Harian: ${day}`, prevFrom: shift(day, -1), prevTo: shift(day, -1) };
@@ -66,7 +72,7 @@ function resolvePeriod(mode: Mode, week: string, month: string, from: string, to
 export default async function ReportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ account?: string; mode?: string; week?: string; month?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ account?: string; mode?: string; week?: string; month?: string; view?: string; page?: string; from?: string; to?: string }>;
 }) {
   const sp = await searchParams;
   const user = await requirePageRole(["admin", "editor", "viewer"]);
@@ -83,15 +89,31 @@ export default async function ReportPage({
   }
 
   const account = await resolveActiveAccount(accounts, sp.account);
-  const mode = (["day", "week", "month", "range"].includes(sp.mode || "") ? sp.mode : "week") as Mode;
+  const mode = ((account.platform === "tiktok" ? ["day", "week", "month", "year", "range"] : ["day", "week", "month", "range"]).includes(sp.mode || "") ? sp.mode : "week") as Mode;
   const week = sp.week || weekStartOf(todayInTimeZone());
-  const month = sp.month || currentMonth();
+  const month = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(sp.month || "") ? sp.month! : currentMonth();
   const period = resolvePeriod(mode, week, month, sp.from || "", sp.to || "");
 
-  const cur = await computeRangeSummary(account.id, period.from, period.to, account.initial_followers);
-  const prev = await computeRangeSummary(account.id, period.prevFrom, period.prevTo, account.initial_followers);
-  const delta = growthDelta(cur, prev);
   const isTT = account.platform === "tiktok";
+  const retentionOnly = isTT && sp.view === "retention";
+  const viewParams = new URLSearchParams({ account: String(account.id), mode, week, month, from: period.from, to: period.to });
+  const picker = <PeriodPicker mode={mode} week={week} month={month} from={sp.from || ""} to={sp.to || ""} account={account.id} tiktok={isTT} />;
+  const retention = isTT && <TikTokReportCard account={account.id} from={period.from} to={period.to} />;
+  if (retentionOnly) return <div className="space-y-5">
+    <Link href={`/report?${viewParams}`} className="btn-secondary no-print">← Ringkasan laporan</Link>
+    <header><h1 className="text-2xl font-bold">Waktu tonton TikTok</h1><p>{account.name} · {period.label}</p></header>
+    {picker}{retention}
+  </div>;
+
+  const [cur, prev] = await Promise.all([
+    computeRangeSummary(account.id, period.from, period.to, account.initial_followers),
+    computeRangeSummary(account.id, period.prevFrom, period.prevTo, account.initial_followers),
+  ]);
+  const pageSize = 50;
+  const pages = Math.max(1, Math.ceil(cur.total_content / pageSize));
+  const page = Math.min(pages, Math.max(1, parseInt(sp.page || "1", 10) || 1));
+  const paginated = isTT && sp.view !== "print";
+  const delta = growthDelta(cur, prev);
   const engagementSql = contentEngagementSql();
   const engagementRateSql = contentEngagementRateSql();
 
@@ -104,11 +126,11 @@ export default async function ReportPage({
             ${engagementRateSql} AS engagement_rate
      FROM content_insight
      WHERE account_id = ? AND post_date >= ? AND post_date <= ?
-     ORDER BY post_date ASC, id ASC`,
-    [account.id, period.from, period.to]
+     ORDER BY post_date ASC, id ASC ${paginated ? "LIMIT ? OFFSET ?" : ""}`,
+    [account.id, period.from, period.to, ...(paginated ? [pageSize, (page - 1) * pageSize] : [])]
   );
 
-  const growthLabelPrev = mode === "day" ? "vs Hari Sebelumnya" : mode === "week" ? "vs Minggu Lalu" : mode === "month" ? "vs Bulan Lalu" : "vs Rentang Sebelumnya";
+  const growthLabelPrev = mode === "day" ? "vs Hari Sebelumnya" : mode === "week" ? "vs Minggu Lalu" : mode === "year" ? "vs Tahun Lalu" : mode === "month" ? "vs Bulan Lalu" : "vs Rentang Sebelumnya";
 
   const rows: Array<{ label: string; cur: number; delta: number | undefined; isPct?: boolean }> = [
     { label: "Total Followers", cur: cur.total_followers, delta: delta.total_followers },
@@ -150,18 +172,13 @@ export default async function ReportPage({
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <AccountPicker accounts={accounts} current={account.id} basePath="/report" />
-          <PeriodPicker
-            mode={mode}
-            week={week}
-            month={month}
-            from={sp.from || ""}
-            to={sp.to || ""}
-            account={account.id}
-          />
+          {picker}
+          {isTT && <Link href={`/report?${viewParams}&view=retention`} className="btn-secondary">Filter waktu tonton</Link>}
           <PrintButton />
         </div>
       </div>
 
+      {retention}
       <FollowerImpactCard
         accountId={account.id}
         initialFollowers={account.initial_followers}
@@ -214,7 +231,13 @@ export default async function ReportPage({
 
         {posts.length > 0 && (
           <div className="px-6 pb-6">
-            <h3 className="text-sm font-semibold text-slate-900 mb-3">Detail Konten ({posts.length})</h3>
+            <h3 className="text-sm font-semibold text-slate-900 mb-3">Detail Konten ({cur.total_content})</h3>
+            {paginated && pages > 1 && <nav aria-label="Halaman detail konten" className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+              <span>Halaman {page} dari {pages}</span>
+              {page > 1 && <Link className="btn-secondary no-print" href={`/report?${viewParams}&page=${page - 1}`}>Sebelumnya</Link>}
+              {page < pages && <Link className="btn-secondary no-print" href={`/report?${viewParams}&page=${page + 1}`}>Berikutnya</Link>}
+              <Link className="btn-ghost no-print" href={`/report?${viewParams}&view=print`}>Tampilkan semua untuk cetak</Link>
+            </nav>}
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>

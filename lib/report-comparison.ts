@@ -1,3 +1,4 @@
+import { weightedPlaybackSql } from "./tiktok-report";
 import { isValidISODate, shiftISODate, todayInTimeZone } from "./dates";
 import { calculateFollowerImpact } from "./follower-impact";
 
@@ -41,6 +42,11 @@ export function resolveComparisonRanges(
 
 export type ComparisonAggregate = {
   period: number;
+  daily_likes: number | null;
+  daily_comments: number | null;
+  daily_shares: number | null;
+  watch_seconds: number | null;
+  completion: number | null;
   profile_days: number;
   followers: number | null;
   followers_date: string | null;
@@ -66,6 +72,7 @@ export const PERIOD_COMPARISON_SQL = `
   WITH periods(period, date_from, date_to) AS (VALUES (1, ?, ?), (2, ?, ?)),
   profile_totals AS (
     SELECT p.period, COUNT(pi.id) AS profile_days,
+           SUM(pi.daily_likes) AS daily_likes, SUM(pi.daily_comments) AS daily_comments, SUM(pi.daily_shares) AS daily_shares,
            COALESCE(SUM(pi.visit_per_day), 0) AS account_visits,
            COALESCE(SUM(pi.reach_per_day), 0) AS account_reach,
            COALESCE(SUM(CASE
@@ -80,6 +87,8 @@ export const PERIOD_COMPARISON_SQL = `
   ),
   content_totals AS (
     SELECT p.period, COUNT(ci.id) AS posts,
+           ${weightedPlaybackSql("avg_watch_seconds")} AS watch_seconds,
+           ${weightedPlaybackSql("completion_pct")} / 100.0 AS completion,
            COALESCE(SUM(ci.reach), 0) AS reach,
            COALESCE(SUM(ci.impression), 0) AS impression,
            COALESCE(SUM(ci.plays), 0) AS plays,
@@ -97,7 +106,7 @@ export const PERIOD_COMPARISON_SQL = `
       ON ci.account_id = ? AND ci.post_date >= p.date_from AND ci.post_date <= p.date_to
     GROUP BY p.period
   )
-  SELECT p.period, pt.profile_days, pt.new_followers, pt.account_visits, pt.account_reach,
+  SELECT p.period, pt.daily_likes, pt.daily_comments, pt.daily_shares, ct.watch_seconds, ct.completion, pt.profile_days, pt.new_followers, pt.account_visits, pt.account_reach,
          ct.posts, ct.reach, ct.impression, ct.plays, ct.likes, ct.comments,
          ct.shares, ct.saves, ct.reposts, ct.engagement,
          (SELECT pi.followers FROM profile_insight pi
@@ -119,7 +128,7 @@ export function periodComparisonArgs(accountId: number, range1: ComparisonRange,
 export type ComparisonMetric = {
   key: string;
   label: string;
-  kind: "count" | "average" | "rate" | "stock";
+  kind: "count" | "average" | "seconds" | "rate" | "stock";
   value1: number | null;
   value2: number | null;
   delta: number | null;
@@ -164,6 +173,13 @@ export function comparisonMetrics(
     add("followers_impact", "Dampak sejak initial", "stock", impact1.impact, impact2.impact);
     add("followers_impact_rate", "Pertumbuhan dari initial", "rate", impact1.impactRate, impact2.impactRate);
   }
+  if (platform === "tiktok") {
+    add("daily_likes", "Suka dari input harian", "count", data1.daily_likes, data2.daily_likes);
+    add("daily_comments", "Komentar dari input harian", "count", data1.daily_comments, data2.daily_comments);
+    add("daily_shares", "Bagikan dari input harian", "count", data1.daily_shares, data2.daily_shares);
+    add("watch_seconds", "Waktu tonton rata-rata (detik)", "seconds", data1.watch_seconds, data2.watch_seconds);
+    add("completion", "Menonton video secara utuh", "rate", data1.completion, data2.completion);
+  }
   add("new_followers", "Penambahan follower", "count", data1.new_followers, data2.new_followers);
   add("posts", "Konten dipublikasikan", "count", data1.posts, data2.posts);
   add("account_visits", platform === "tiktok" ? "Video views akun" : "Kunjungan akun", "count", data1.account_visits, data2.account_visits);
@@ -188,7 +204,7 @@ export function formatComparisonValue(value: number | null, metric: Pick<Compari
   if (value === null) return "—";
   if (metric.kind === "rate") return `${(value * 100).toFixed(2)}%`;
   return new Intl.NumberFormat("id-ID", {
-    maximumFractionDigits: metric.kind === "average" || (basis === "daily" && metric.kind === "count") ? 2 : 0,
+    maximumFractionDigits: metric.kind === "seconds" || metric.kind === "average" || (basis === "daily" && metric.kind === "count") ? 2 : 0,
   }).format(value);
 }
 
@@ -208,7 +224,7 @@ export function buildComparisonCsv(account: string, range1: ComparisonRange, ran
     ["Metrik", "Rentang 1", "Rentang 2", "Selisih (2 - 1)", "Perubahan relatif (%)", "Unit nilai / selisih"],
     ...metrics.map((metric) => {
       const scale = metric.kind === "rate" ? 100 : 1;
-      const unit = metric.kind === "rate" ? "% / poin persentase" : basis === "daily" && metric.kind === "count" ? "per hari" : metric.kind === "average" ? "per konten" : "total";
+      const unit = metric.kind === "rate" ? "% / poin persentase" : basis === "daily" && metric.kind === "count" ? "per hari" : metric.kind === "average" ? "per konten" : metric.kind === "seconds" ? "detik" : "total";
       return [metric.label,
         metric.value1 === null ? null : metric.value1 * scale,
         metric.value2 === null ? null : metric.value2 * scale,

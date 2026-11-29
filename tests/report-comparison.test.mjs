@@ -1,5 +1,6 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { tiktokReportSql } from "../lib/tiktok-report.ts";
 import { createClient } from "@libsql/client";
 import {
   buildComparisonCsv, compareValues, comparisonMetrics, formatComparisonValue,
@@ -33,6 +34,9 @@ before(async () => {
       (3, 1, '2026-01-03', 30, 40, 110, -2, -2),
       (4, 1, '2026-01-10', 999, 999, 999, 889, 889),
       (5, 2, '2026-01-02', 9999, 9999, 9999, 9999, 9999);
+    ALTER TABLE profile_insight ADD COLUMN daily_likes INTEGER;
+    ALTER TABLE profile_insight ADD COLUMN daily_comments INTEGER;
+    ALTER TABLE profile_insight ADD COLUMN daily_shares INTEGER;
     INSERT INTO content_insight VALUES
       (1, 1, '2026-01-01', 100, 200, 0, 10, 2, 3, 1, 1, 99999, 3400),
       (2, 1, '2026-01-02', 200, 300, 50, 20, 0, 0, 0, 0, 99999, 3400),
@@ -40,6 +44,11 @@ before(async () => {
       (4, 1, '2026-01-04', 0, 0, 0, 0, 0, 0, 0, 0, 99999, 3400),
       (5, 1, '2026-01-05', 9999, 9999, 9999, 9999, 0, 0, 0, 0, 99999, 3400),
       (6, 2, '2026-01-03', 9999, 9999, 9999, 9999, 0, 0, 0, 0, 99999, 3400);
+    ALTER TABLE content_insight ADD COLUMN avg_watch_seconds REAL;
+    ALTER TABLE content_insight ADD COLUMN completion_pct REAL;
+    UPDATE content_insight SET avg_watch_seconds = 4.5, completion_pct = 0 WHERE id = 2;
+    UPDATE content_insight SET avg_watch_seconds = 10, completion_pct = 80 WHERE id = 3;
+    UPDATE profile_insight SET daily_likes = 0 WHERE id = 1;
   `);
 });
 after(() => client.close());
@@ -150,6 +159,36 @@ test("initial followers provide an honest zero-impact fallback when no snapshot 
   assert.equal(metrics.find((metric) => metric.key === "followers").value1, 100);
   assert.equal(metrics.find((metric) => metric.key === "followers_impact").value1, 0);
   assert.equal(metrics.find((metric) => metric.key === "followers_impact_rate").value1, 0);
+});
+
+test("TikTok comparison distinguishes missing measurements from zero and normalizes units", async () => {
+  const [a,b] = await summaries();
+  const metrics = comparisonMetrics(a,b,2,2,"daily","tiktok");
+  assert.equal(metrics.find(m => m.key === "watch_seconds").value1, 4.5);
+  assert.equal(metrics.find(m => m.key === "completion").value1, 0);
+  assert.equal(metrics.find(m => m.key === "completion").value2, 0.8);
+  assert.equal(metrics.find(m => m.key === "daily_likes").value1, 0);
+  assert.equal(metrics.find(m => m.key === "daily_likes").value2, null);
+});
+
+test("retention report weights each available observation by plays within the selected account and dates", async () => {
+  const args = [8, range1.from, range1.to];
+  await client.executeMultiple(`
+    INSERT INTO content_insight(account_id,post_date,plays,avg_watch_seconds,completion_pct) VALUES
+      (8,'2026-01-01',100,12.5,50), (8,'2026-01-02',300,2.5,NULL),
+      (8,'2026-01-01',100,NULL,0), (8,'2026-01-02',0,99,100),
+      (8,'2026-01-03',900,100,100);
+    INSERT INTO profile_insight(account_id,date,daily_likes,daily_comments) VALUES
+      (8,'2026-01-01',20,0), (8,'2026-01-02',30,NULL);
+  `);
+  const result = await client.execute({ sql: tiktokReportSql, args: [...args, ...args] });
+  assert.deepEqual({ ...result.rows[0] }, {
+    daily_likes: 50, daily_comments: 0, daily_shares: null,
+    seconds: 5, completion: 25, watch_posts: 2, completion_posts: 2,
+  });
+  const plan = await client.execute({ sql: "EXPLAIN QUERY PLAN " + tiktokReportSql, args: [...args, ...args] });
+  assert.match(plan.rows.map(row => row.detail).join(" "), /idx_test_content_date/);
+  assert.match(plan.rows.map(row => row.detail).join(" "), /idx_test_profile_date/);
 });
 
 test("relative change handles zero/null/negative baselines without Infinity or NaN", () => {

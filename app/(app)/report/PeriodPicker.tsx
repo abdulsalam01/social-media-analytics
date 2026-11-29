@@ -5,10 +5,10 @@ import { cn } from "@/lib/utils";
 import { weekStartOf, monthWindow, currentMonth, shiftISODate, todayInTimeZone } from "@/lib/dates";
 import DateField from "@/components/DateField";
 
-type Mode = "day" | "week" | "month" | "range";
+type Mode = "day" | "week" | "month" | "year" | "range";
 
 export default function PeriodPicker({
-  mode, week, month, from, to, account,
+  mode, week, month, from, to, account, tiktok,
 }: {
   mode: Mode;
   week: string;
@@ -16,6 +16,7 @@ export default function PeriodPicker({
   from: string;
   to: string;
   account: number;
+  tiktok: boolean;
 }) {
   const router = useRouter();
   const sp = useSearchParams();
@@ -27,6 +28,7 @@ export default function PeriodPicker({
   function push(patch: Record<string, string | null>) {
     const params = new URLSearchParams(sp.toString());
     params.set("account", String(account));
+    params.delete("page");
     for (const [k, v] of Object.entries(patch)) {
       if (v === null || v === "") params.delete(k);
       else params.set(k, v);
@@ -41,6 +43,7 @@ export default function PeriodPicker({
     }
     if (m === "week") push({ mode: "week", month: null, from: null, to: null, week });
     if (m === "month") push({ mode: "month", week: null, from: null, to: null, month: month || currentMonth() });
+    if (m === "year") push({ mode: "year", month, from: null, to: null, week: null });
     if (m === "range") {
       // Prefill defaults so backend never sees empty range
       const to = todayInTimeZone();
@@ -60,7 +63,7 @@ export default function PeriodPicker({
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <div className="inline-flex rounded-lg bg-slate-100 p-1">
-        {(["day", "week", "month", "range"] as Mode[]).map((m) => (
+        {((tiktok ? ["day", "week", "month", "year", "range"] : ["day", "week", "month", "range"]) as Mode[]).map((m) => (
           <button
             key={m}
             onClick={() => pickMode(m)}
@@ -70,7 +73,7 @@ export default function PeriodPicker({
               mode === m ? "bg-white text-brand-700 shadow-sm" : "text-slate-600"
             )}
           >
-            {m === "day" ? "Harian" : m === "week" ? "Mingguan" : m === "month" ? "Bulanan" : "Rentang"}
+            {m === "day" ? "Harian" : m === "week" ? "Mingguan" : m === "month" ? "Bulanan" : m === "year" ? "Tahunan" : "Rentang"}
           </button>
         ))}
       </div>
@@ -99,7 +102,9 @@ export default function PeriodPicker({
         </div>
       )}
 
-      {mode === "month" && (
+      {mode === "year" && <label className="flex items-center gap-2">Tahun<input key={month} className="input !w-24" type="number" min="1000" max="9999" defaultValue={month.slice(0,4)} onChange={e => { if (/^[1-9]\d{3}$/.test(e.target.value) && e.target.value !== month.slice(0,4)) push({ month: e.target.value + "-01" }); }} /></label>}
+      {mode === "month" && tiktok && <input aria-label="Bulan laporan TikTok" type="month" className="input !w-auto" value={month} onChange={e => { if(e.target.value) push({ month: e.target.value }); }} />}
+      {mode === "month" && !tiktok && (
         <select
           className="input !w-auto font-medium"
           value={month || currentMonth()}
@@ -123,7 +128,7 @@ export default function PeriodPicker({
           </div>
           <button
             onClick={() => push({ mode: "range", from: customFrom, to: customTo })}
-            disabled={pending || !customFrom || !customTo}
+            disabled={pending || !customFrom || !customTo || customFrom > customTo}
             className="btn-primary !py-1.5"
           >
             Terapkan

@@ -39,9 +39,10 @@ export default async function InputPage({
 
   const profileEntries = await dbAll<{
     id: number; date: string; visit_per_day: number; reach_per_day: number;
+    daily_likes: number | null; daily_comments: number | null; daily_shares: number | null;
     followers: number; followers_growth: number; new_followers: number; created_at: string; updated_at: string;
   }>(
-    `SELECT id, date, visit_per_day, reach_per_day, followers, followers_growth, new_followers, created_at, updated_at
+    `SELECT id, daily_likes, daily_comments, daily_shares, date, visit_per_day, reach_per_day, followers, followers_growth, new_followers, created_at, updated_at
      FROM profile_insight WHERE account_id = ?
      ORDER BY date DESC, id DESC LIMIT ? OFFSET ?`,
     [account.id, PAGE_SIZE, profileOffset]
@@ -53,11 +54,12 @@ export default async function InputPage({
   ))?.c ?? 0;
 
   const contentEntries = await dbAll<{
+    avg_watch_seconds: number | null; completion_pct: number | null;
     id: number; post_date: string; title: string | null; link: string | null; likes: number; comments: number; shares: number; saves: number;
     reposts: number; reach: number; plays: number; engagement: number; engagement_rate: number;
     profile_visit: number; follows: number; impression: number; created_at: string; updated_at: string;
   }>(
-    `SELECT id, post_date, title, link, likes, comments, shares, saves, reposts, reach, plays, engagement, engagement_rate, profile_visit, follows, impression, created_at, updated_at
+    `SELECT id, avg_watch_seconds, completion_pct, post_date, title, link, likes, comments, shares, saves, reposts, reach, plays, engagement, engagement_rate, profile_visit, follows, impression, created_at, updated_at
      FROM content_insight WHERE account_id = ?
      ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
     [account.id, PAGE_SIZE, contentOffset]
@@ -89,7 +91,7 @@ export default async function InputPage({
         <span className="text-slate-400">@{account.handle}</span>
       </div>
 
-      <InputTabs account={account} />
+      <InputTabs key={account.id} account={account} />
 
       <EntriesList
         account={account}

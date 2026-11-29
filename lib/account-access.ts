@@ -22,14 +22,15 @@ export async function getAccessibleAccounts(user: AccessUser): Promise<Account[]
   );
 }
 
-export async function hasAccountAccess(user: AccessUser, accountId: number): Promise<boolean> {
+export async function hasAccountAccess(user: AccessUser, accountId: number, platform?: Account["platform"]): Promise<boolean> {
   if (!Number.isInteger(accountId) || accountId <= 0) return false;
   if (user.role === "admin") {
-    return Boolean(await dbGet<{ id: number }>("SELECT id FROM accounts WHERE id = ?", [accountId]));
+    return Boolean(await dbGet<{ id: number }>("SELECT id FROM accounts WHERE id = ?" + (platform ? " AND platform = ?" : ""), platform ? [accountId, platform] : [accountId]));
   }
   return Boolean(await dbGet<{ account_id: number }>(
-    "SELECT account_id FROM user_account_access WHERE user_id = ? AND account_id = ?",
-    [user.id, accountId]
+    `SELECT a.id FROM accounts a JOIN user_account_access u ON u.account_id = a.id
+     WHERE u.user_id = ? AND a.id = ?${platform ? " AND a.platform = ?" : ""}`,
+    platform ? [user.id, accountId, platform] : [user.id, accountId]
   ));
 }
 

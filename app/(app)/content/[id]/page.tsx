@@ -120,6 +120,10 @@ export default async function ContentDetailPage({
             <MetricBlock icon={<MessageCircle className="w-4 h-4" />} label="Comments" value={fmtNum(content.comments)} tone="brand" />
             <MetricBlock icon={<Share2 className="w-4 h-4" />} label="Shares" value={fmtNum(content.shares)} tone="green" />
             <MetricBlock icon={<Bookmark className="w-4 h-4" />} label="Saves" value={fmtNum(content.saves)} tone="amber" />
+            {isTT && <>
+              <MetricBlock icon={<Clock className="w-4 h-4" />} label="Waktu tonton rata-rata" value={content.avg_watch_seconds === null ? "—" : content.avg_watch_seconds.toLocaleString("id-ID") + " detik"} tone="brand" />
+              <MetricBlock icon={<Play className="w-4 h-4" />} label="Menonton secara utuh" value={content.completion_pct === null ? "—" : content.completion_pct.toLocaleString("id-ID") + "%"} tone="green" />
+            </>}
             {isTT ? (
               <MetricBlock icon={<Play className="w-4 h-4" />} label="Video Plays" value={fmtNum(content.plays)} tone="pink" />
             ) : (
