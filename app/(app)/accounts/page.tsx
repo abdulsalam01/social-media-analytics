@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Instagram, Music2 } from "lucide-react";
+import { Plus, Instagram, Music2, Facebook } from "lucide-react";
 import { getAccessibleAccounts } from "@/lib/account-access";
 import { requirePageRole } from "@/lib/session";
 import PlatformBadge from "@/components/PlatformBadge";
@@ -27,7 +27,7 @@ export default async function AccountsPage() {
         </Link>}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card"><div className="card-bd"><div className="text-xs text-slate-500">Total Akun</div><div className="text-2xl font-bold mt-1">{accounts.length}</div></div></div>
         <div className="card"><div className="card-bd flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-ig-start via-ig-mid to-ig-end grid place-items-center text-white"><Instagram className="w-5 h-5" /></div>
@@ -36,6 +36,10 @@ export default async function AccountsPage() {
         <div className="card"><div className="card-bd flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-slate-900 grid place-items-center text-white"><Music2 className="w-5 h-5" /></div>
           <div><div className="text-xs text-slate-500">TikTok</div><div className="text-xl font-bold">{ttCount}</div></div>
+        </div></div>
+        <div className="card"><div className="card-bd flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-600 grid place-items-center text-white"><Facebook aria-hidden="true" className="w-5 h-5" /></div>
+          <div><div className="text-xs text-slate-500">Facebook</div><div className="text-sm text-slate-600">Belum ada akun</div></div>
         </div></div>
       </div>
 
