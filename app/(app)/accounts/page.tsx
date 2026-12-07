@@ -39,7 +39,7 @@ export default async function AccountsPage() {
         </div></div>
         <div className="card"><div className="card-bd flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-blue-600 grid place-items-center text-white"><Facebook aria-hidden="true" className="w-5 h-5" /></div>
-          <div><div className="text-xs text-slate-500">Facebook</div><div className="text-sm text-slate-600">Belum ada akun</div></div>
+          <div><div className="text-xs text-slate-500">Facebook</div><div className="text-xl font-bold">{accounts.filter(a => a.platform === "facebook").length}</div></div>
         </div></div>
       </div>
 

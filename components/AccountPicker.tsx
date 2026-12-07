@@ -38,7 +38,7 @@ export default function AccountPicker({
     <select className="input !w-auto pr-8" value={current} onChange={(e) => onChange(e.target.value)}>
       {accounts.map((a) => (
         <option key={a.id} value={a.id}>
-          {a.name} ({a.platform === "instagram" ? "IG" : "TT"} @{a.handle})
+          {a.name} ({a.platform === "instagram" ? "IG" : a.platform === "facebook" ? "FB" : "TT"} @{a.handle})
         </option>
       ))}
     </select>

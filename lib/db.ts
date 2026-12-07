@@ -135,7 +135,7 @@ export async function txRun(tx: Transaction, sql: string, args: InValue[] = []):
 
 // ---------- Types ----------
 
-export type Platform = "instagram" | "tiktok";
+export type Platform = "instagram" | "tiktok" | "facebook";
 export type Role = "admin" | "editor" | "viewer";
 export type ContentGoal = "growth" | "engagement" | "reach" | "awareness" | "leads" | "sales";
 export type ContentIdeaType = "carousel" | "video" | "kombinasi";
@@ -180,7 +180,8 @@ export type ProfileInsight = {
 };
 
 export type ContentInsight = {
-  avg_watch_seconds: number | null;
+  detail_clicks: number | null;
+    avg_watch_seconds: number | null;
   completion_pct: number | null;
   id: number;
   account_id: number;

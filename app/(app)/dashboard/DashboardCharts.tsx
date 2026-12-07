@@ -176,7 +176,7 @@ export default function DashboardCharts({
         )}
       </ChartCard>
 
-      <ChartCard title={isTT ? "Views & Profile Views Harian" : "Visit & Reach Harian"} subtitle={rangeLabel}>
+      <ChartCard title={isTT ? "Views & Profile Views Harian" : platform === "facebook" ? "Kunjungan & Tayangan Harian" : "Visit & Reach Harian"} subtitle={rangeLabel}>
         {reachData.length === 0 ? (<NoData />) : (
           <ResponsiveContainer width="100%" height={260}>
             <LineChart data={reachData}>
@@ -186,7 +186,7 @@ export default function DashboardCharts({
               <Tooltip contentStyle={ttStyle} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Line type="monotone" dataKey="Visit" stroke="#E1306C" strokeWidth={2.5} dot={false} />
-              <Line type="monotone" dataKey="Reach" stroke="#3757fa" strokeWidth={2.5} dot={false} />
+              <Line type="monotone" dataKey="Reach" name={platform === "facebook" ? "Tayangan" : "Reach"} stroke="#3757fa" strokeWidth={2.5} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         )}

@@ -31,6 +31,7 @@ const TIMEZONE_OFFSETS: Record<string, number> = {
 const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 const PLATFORM_BASELINES: Record<Platform, string[]> = {
+  facebook: ["12:00", "18:00"],
   instagram: ["11:00", "18:00", "20:00"],
   tiktok: ["12:00", "19:00", "21:00"],
 };

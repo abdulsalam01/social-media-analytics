@@ -13,6 +13,7 @@ type Post = {
   post_date: string;
   title: string | null;
   link: string | null;
+  detail_clicks: number;
   likes: number;
   comments: number;
   shares: number;
@@ -38,6 +39,11 @@ const METRICS_IG = [
   { key: "engagement", label: "Engagement" },
 ] as const;
 
+const METRICS_FB = [
+  { key: "impression", label: "Tayangan" }, { key: "reach", label: "Pemirsa" },
+  { key: "likes", label: "Tanggapan" }, { key: "detail_clicks", label: "Klik detail" },
+  { key: "comments", label: "Komentar" }, { key: "shares", label: "Frekuensi dibagikan" },
+] as const;
 const METRICS_TT = [
   { key: "likes", label: "Likes" },
   { key: "comments", label: "Comments" },
@@ -64,7 +70,7 @@ export default function AdvancedCompare({
   const [selected, setSelected] = useState<Set<number>>(new Set(initialSelectedIds));
   const [search, setSearch] = useState("");
   const isTT = account.platform === "tiktok";
-  const METRICS = isTT ? METRICS_TT : METRICS_IG;
+  const METRICS = isTT ? METRICS_TT : account.platform === "facebook" ? METRICS_FB : METRICS_IG;
 
   const filteredPosts = useMemo(() => {
     if (!search.trim()) return posts;

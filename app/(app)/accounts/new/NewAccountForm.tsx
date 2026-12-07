@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Flag, Instagram, Music2 } from "lucide-react";
+import { Flag, Facebook, Instagram, Music2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createAccount } from "./actions";
 import { useToast } from "@/components/Toast";
@@ -9,7 +9,7 @@ import { useToast } from "@/components/Toast";
 export default function NewAccountForm() {
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
-  const [platform, setPlatform] = useState<"instagram" | "tiktok">("instagram");
+  const [platform, setPlatform] = useState<"instagram" | "tiktok" | "facebook">("instagram");
   const [initialFollowers, setInitialFollowers] = useState("0");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -41,7 +41,7 @@ export default function NewAccountForm() {
       {error && <div className="rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm px-3 py-2">{error}</div>}
       <div>
         <label className="label">Platform</label>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <button
             type="button"
             onClick={() => setPlatform("instagram")}
@@ -73,6 +73,10 @@ export default function NewAccountForm() {
               <div className="font-semibold text-slate-900">TikTok</div>
               <div className="text-xs text-slate-500">Short video</div>
             </div>
+          </button>
+          <button type="button" aria-pressed={platform === "facebook"} onClick={() => setPlatform("facebook")}
+            className={cn("flex items-center gap-2 rounded-xl border-2 p-3 font-semibold", platform === "facebook" ? "border-brand-500 bg-brand-50" : "border-slate-200")}>
+            <Facebook className="h-5 w-5 text-blue-600" /> Facebook
           </button>
         </div>
       </div>

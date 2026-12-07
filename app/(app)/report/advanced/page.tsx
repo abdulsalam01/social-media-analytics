@@ -14,6 +14,7 @@ type PostRow = {
   post_date: string;
   title: string | null;
   link: string | null;
+  detail_clicks: number;
   likes: number;
   comments: number;
   shares: number;
@@ -52,7 +53,7 @@ export default async function AdvancedReportPage({
 
   // Latest 100 posts for this account — for the selector
   const posts = await dbAll<PostRow>(
-    `SELECT id, post_date, title, link, likes, comments, shares, saves, reposts, reach, plays, impression,
+    `SELECT id, COALESCE(detail_clicks, 0) AS detail_clicks, post_date, title, link, likes, comments, shares, saves, reposts, reach, plays, impression,
             ${engagementSql} AS engagement,
             ${engagementRateSql} AS engagement_rate
      FROM content_insight

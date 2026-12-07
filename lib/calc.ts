@@ -10,6 +10,9 @@ export type WeeklySummary = {
   followers_impact_rate: number;
   total_new_followers: number;
   total_content: number;
+  daily_impressions: number;
+  daily_interactions: number;
+  detail_clicks: number;
   total_visit_account: number;
   total_reach_account: number;
   total_reach_content: number;
@@ -55,6 +58,7 @@ const emptySummary = (week: string): WeeklySummary => ({
   followers_impact_rate: 0,
   total_new_followers: 0,
   total_content: 0,
+  daily_impressions: 0, daily_interactions: 0, detail_clicks: 0,
   total_visit_account: 0,
   total_reach_account: 0,
   total_reach_content: 0,
@@ -81,8 +85,9 @@ export async function computeRangeSummary(
   initialFollowers = 0
 ): Promise<WeeklySummary> {
   const engagementSql = contentEngagementSql();
-  const profileAgg = await dbGet<{ visit: number; reach: number; new_followers: number }>(
+  const profileAgg = await dbGet<{ daily_impressions: number; daily_interactions: number; visit: number; reach: number; new_followers: number }>(
     `SELECT
+       SUM(daily_impressions) AS daily_impressions, SUM(daily_interactions) AS daily_interactions,
        COALESCE(SUM(visit_per_day), 0) AS visit,
        COALESCE(SUM(reach_per_day), 0) AS reach,
        COALESCE(SUM(
@@ -105,10 +110,11 @@ export async function computeRangeSummary(
   );
 
   const contentAgg = await dbGet<{
-    total_content: number; reach: number; impression: number; plays: number;
+    detail_clicks: number; total_content: number; reach: number; impression: number; plays: number;
     likes: number; comments: number; shares: number; saves: number; engagement: number;
   }>(
     `SELECT
+       SUM(detail_clicks) AS detail_clicks,
        COUNT(*)                     AS total_content,
        COALESCE(SUM(reach), 0)      AS reach,
        COALESCE(SUM(impression), 0) AS impression,
@@ -137,6 +143,9 @@ export async function computeRangeSummary(
     followers_impact_rate: followerImpact.impactRate ?? 0,
     total_new_followers: profileAgg?.new_followers ?? 0,
     total_content: contentAgg?.total_content ?? 0,
+    daily_impressions: profileAgg?.daily_impressions ?? 0,
+    daily_interactions: profileAgg?.daily_interactions ?? 0,
+    detail_clicks: contentAgg?.detail_clicks ?? 0,
     total_visit_account: profileAgg?.visit ?? 0,
     total_reach_account: profileAgg?.reach ?? 0,
     total_reach_content: reach,

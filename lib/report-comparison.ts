@@ -41,6 +41,9 @@ export function resolveComparisonRanges(
 }
 
 export type ComparisonAggregate = {
+  daily_impressions: number | null;
+  daily_interactions: number | null;
+  detail_clicks: number | null;
   period: number;
   daily_likes: number | null;
   daily_comments: number | null;
@@ -72,6 +75,7 @@ export const PERIOD_COMPARISON_SQL = `
   WITH periods(period, date_from, date_to) AS (VALUES (1, ?, ?), (2, ?, ?)),
   profile_totals AS (
     SELECT p.period, COUNT(pi.id) AS profile_days,
+           SUM(pi.daily_impressions) AS daily_impressions, SUM(pi.daily_interactions) AS daily_interactions,
            SUM(pi.daily_likes) AS daily_likes, SUM(pi.daily_comments) AS daily_comments, SUM(pi.daily_shares) AS daily_shares,
            COALESCE(SUM(pi.visit_per_day), 0) AS account_visits,
            COALESCE(SUM(pi.reach_per_day), 0) AS account_reach,
@@ -87,6 +91,7 @@ export const PERIOD_COMPARISON_SQL = `
   ),
   content_totals AS (
     SELECT p.period, COUNT(ci.id) AS posts,
+           SUM(ci.detail_clicks) AS detail_clicks,
            ${weightedPlaybackSql("avg_watch_seconds")} AS watch_seconds,
            ${weightedPlaybackSql("completion_pct")} / 100.0 AS completion,
            COALESCE(SUM(ci.reach), 0) AS reach,
@@ -106,7 +111,7 @@ export const PERIOD_COMPARISON_SQL = `
       ON ci.account_id = ? AND ci.post_date >= p.date_from AND ci.post_date <= p.date_to
     GROUP BY p.period
   )
-  SELECT p.period, pt.daily_likes, pt.daily_comments, pt.daily_shares, ct.watch_seconds, ct.completion, pt.profile_days, pt.new_followers, pt.account_visits, pt.account_reach,
+  SELECT p.period, pt.daily_impressions, pt.daily_interactions, ct.detail_clicks, pt.daily_likes, pt.daily_comments, pt.daily_shares, ct.watch_seconds, ct.completion, pt.profile_days, pt.new_followers, pt.account_visits, pt.account_reach,
          ct.posts, ct.reach, ct.impression, ct.plays, ct.likes, ct.comments,
          ct.shares, ct.saves, ct.reposts, ct.engagement,
          (SELECT pi.followers FROM profile_insight pi
@@ -152,7 +157,7 @@ export function comparisonMetrics(
   days1: number,
   days2: number,
   basis: ComparisonBasis,
-  platform: "instagram" | "tiktok",
+  platform: "instagram" | "tiktok" | "facebook",
   initialFollowers = 0
 ): ComparisonMetric[] {
   const rows: ComparisonMetric[] = [];
@@ -183,19 +188,23 @@ export function comparisonMetrics(
   add("new_followers", "Penambahan follower", "count", data1.new_followers, data2.new_followers);
   add("posts", "Konten dipublikasikan", "count", data1.posts, data2.posts);
   add("account_visits", platform === "tiktok" ? "Video views akun" : "Kunjungan akun", "count", data1.account_visits, data2.account_visits);
-  add("account_reach", platform === "tiktok" ? "Profile views akun" : "Reach akun", "count", data1.account_reach, data2.account_reach);
+  if (platform === "facebook") {
+    add("daily_impressions", "Tayangan harian", "count", data1.daily_impressions, data2.daily_impressions);
+    add("daily_interactions", "Interaksi harian", "count", data1.daily_interactions, data2.daily_interactions);
+    add("detail_clicks", "Klik detail konten", "count", data1.detail_clicks, data2.detail_clicks);
+  } else add("account_reach", platform === "tiktok" ? "Profile views akun" : "Reach akun", "count", data1.account_reach, data2.account_reach);
   add("reach", "Reach konten", "count", data1.reach, data2.reach);
   add("impression", "Impression", "count", data1.impression, data2.impression);
-  add("plays", "Video plays", "count", data1.plays, data2.plays);
-  add("likes", "Likes", "count", data1.likes, data2.likes);
+  if (platform !== "facebook") add("plays", "Video plays", "count", data1.plays, data2.plays);
+  add("likes", platform === "facebook" ? "Tanggapan konten" : "Likes", "count", data1.likes, data2.likes);
   add("comments", "Komentar", "count", data1.comments, data2.comments);
   add("shares", "Share", "count", data1.shares, data2.shares);
-  add("saves", "Save", "count", data1.saves, data2.saves);
-  add("reposts", "Repost", "count", data1.reposts, data2.reposts);
+  if (platform !== "facebook") add("saves", "Save", "count", data1.saves, data2.saves);
+  if (platform !== "facebook") add("reposts", "Repost", "count", data1.reposts, data2.reposts);
   add("engagement", "Total engagement", "count", data1.engagement, data2.engagement);
   add("engagement_per_post", "Engagement per konten", "average", ratio(data1.engagement, data1.posts), ratio(data2.engagement, data2.posts));
   add("er_reach", "ER by reach", "rate", ratio(data1.engagement, data1.reach), ratio(data2.engagement, data2.reach));
-  add("er_plays", "ER by plays", "rate", ratio(data1.engagement, data1.plays), ratio(data2.engagement, data2.plays));
+  if (platform !== "facebook") add("er_plays", "ER by plays", "rate", ratio(data1.engagement, data1.plays), ratio(data2.engagement, data2.plays));
   add("er_followers", "Engagement by followers", "rate", ratio(data1.engagement, followers1), ratio(data2.engagement, followers2));
   return rows;
 }

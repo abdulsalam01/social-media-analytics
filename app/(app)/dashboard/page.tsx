@@ -70,7 +70,7 @@ export default async function DashboardPage({
   const dailySeries = await dbAll<{
     date: string; followers: number; followers_growth: number; visit_per_day: number; reach_per_day: number;
   }>(
-    `SELECT date, followers, followers_growth, visit_per_day, reach_per_day
+    `SELECT date, followers, followers_growth, visit_per_day, ${account.platform === "facebook" ? "daily_impressions" : "reach_per_day"} AS reach_per_day
      FROM profile_insight
      WHERE account_id = ? AND date >= ? AND date <= ?
      ORDER BY date ASC`,
@@ -226,10 +226,10 @@ export default async function DashboardPage({
           />
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <MetricCard label="Likes" value={cur.total_likes} icon={<Heart className="w-5 h-5" />} tone="pink" />
+            <MetricCard label={account.platform === "facebook" ? "Tanggapan" : "Likes"} value={cur.total_likes} icon={<Heart className="w-5 h-5" />} tone="pink" />
             <MetricCard label="Comments" value={cur.total_comments} icon={<MessageCircle className="w-5 h-5" />} tone="brand" />
             <MetricCard label="Shares" value={cur.total_shares} icon={<Share2 className="w-5 h-5" />} tone="green" />
-            <MetricCard label="Saves" value={cur.total_saves} icon={<Bookmark className="w-5 h-5" />} tone="amber" />
+            <MetricCard label={account.platform === "facebook" ? "Klik detail" : "Saves"} value={account.platform === "facebook" ? cur.detail_clicks : cur.total_saves} icon={<Bookmark className="w-5 h-5" />} tone="amber" />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

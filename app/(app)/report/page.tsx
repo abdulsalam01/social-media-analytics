@@ -95,6 +95,7 @@ export default async function ReportPage({
   const period = resolvePeriod(mode, week, month, sp.from || "", sp.to || "");
 
   const isTT = account.platform === "tiktok";
+  const isFB = account.platform === "facebook";
   const retentionOnly = isTT && sp.view === "retention";
   const viewParams = new URLSearchParams({ account: String(account.id), mode, week, month, from: period.from, to: period.to });
   const picker = <PeriodPicker mode={mode} week={week} month={month} from={sp.from || ""} to={sp.to || ""} account={account.id} tiktok={isTT} />;
@@ -112,16 +113,16 @@ export default async function ReportPage({
   const pageSize = 50;
   const pages = Math.max(1, Math.ceil(cur.total_content / pageSize));
   const page = Math.min(pages, Math.max(1, parseInt(sp.page || "1", 10) || 1));
-  const paginated = isTT && sp.view !== "print";
+  const paginated = (isTT || isFB) && sp.view !== "print";
   const delta = growthDelta(cur, prev);
   const engagementSql = contentEngagementSql();
   const engagementRateSql = contentEngagementRateSql();
 
   const posts = await dbAll<{
     id: number; post_date: string; title: string | null; link: string | null; likes: number; comments: number; shares: number; saves: number;
-    reach: number; plays: number; impression: number; engagement: number; engagement_rate: number;
+    detail_clicks: number; reach: number; plays: number; impression: number; engagement: number; engagement_rate: number;
   }>(
-    `SELECT id, post_date, title, link, likes, comments, shares, saves, reach, plays, impression,
+    `SELECT id, detail_clicks, post_date, title, link, likes, comments, shares, saves, reach, plays, impression,
             ${engagementSql} AS engagement,
             ${engagementRateSql} AS engagement_rate
      FROM content_insight
@@ -147,15 +148,22 @@ export default async function ReportPage({
           { label: "Total Profile Views Account", cur: cur.total_reach_account, delta: delta.total_reach_account },
           { label: "Total Video Plays", cur: cur.total_plays, delta: delta.total_plays },
         ]
-      : [
+      : isFB ? [
+          { label: "Kunjungan harian", cur: cur.total_visit_account, delta: delta.total_visit_account },
+          { label: "Tayangan harian", cur: cur.daily_impressions, delta: delta.daily_impressions },
+          { label: "Interaksi harian", cur: cur.daily_interactions, delta: delta.daily_interactions },
+          { label: "Tayangan konten", cur: cur.total_impression, delta: delta.total_impression },
+          { label: "Reach / Pemirsa konten", cur: cur.total_reach_content, delta: delta.total_reach_content },
+          { label: "Klik detail", cur: cur.detail_clicks, delta: delta.detail_clicks },
+        ] : [
           { label: "Total Visit Account", cur: cur.total_visit_account, delta: delta.total_visit_account },
           { label: "Total Reach Account", cur: cur.total_reach_account, delta: delta.total_reach_account },
           { label: "Total Reach Content", cur: cur.total_reach_content, delta: delta.total_reach_content },
         ]),
-    { label: "Total Likes", cur: cur.total_likes, delta: delta.total_likes },
+    { label: isFB ? "Tanggapan konten" : "Total Likes", cur: cur.total_likes, delta: delta.total_likes },
     { label: "Total Comment", cur: cur.total_comments, delta: delta.total_comments },
     { label: "Total Share", cur: cur.total_shares, delta: delta.total_shares },
-    { label: "Total Save", cur: cur.total_saves, delta: delta.total_saves },
+    ...(!isFB ? [{ label: "Total Save", cur: cur.total_saves, delta: delta.total_saves }] : []),
     { label: "Total Engagement", cur: cur.total_engagement, delta: delta.total_engagement },
     { label: "Engagement by Reach", cur: cur.engagement_by_reach, delta: delta.engagement_by_reach, isPct: true },
     { label: "Engagement by Followers", cur: cur.engagement_by_followers, delta: delta.engagement_by_followers, isPct: true },
@@ -245,10 +253,11 @@ export default async function ReportPage({
                     <th className="py-2 pr-3">Tanggal</th>
                     <th className="py-2 pr-3">Judul</th>
                     <th className="py-2 pr-3">Link</th>
-                    <th className="py-2 pr-3 text-right">Like</th>
+                    <th className="py-2 pr-3 text-right">{isFB ? "Tanggapan" : "Like"}</th>
                     <th className="py-2 pr-3 text-right">Comment</th>
                     <th className="py-2 pr-3 text-right">Share</th>
-                    <th className="py-2 pr-3 text-right">Save</th>
+                    <th className="py-2 pr-3 text-right">{isFB ? "Klik detail" : "Save"}</th>
+                    {isFB && <th className="py-2 pr-3 text-right">Tayangan</th>}
                     <th className="py-2 pr-3 text-right">{isTT ? "Plays" : "Reach"}</th>
                     <th className="py-2 pr-3 text-right">Engagement</th>
                     <th className="py-2 pr-3 text-right">ER</th>
@@ -282,7 +291,8 @@ export default async function ReportPage({
                       <td className="py-2 pr-3 text-right">{fmtNum(p.likes)}</td>
                       <td className="py-2 pr-3 text-right">{fmtNum(p.comments)}</td>
                       <td className="py-2 pr-3 text-right">{fmtNum(p.shares)}</td>
-                      <td className="py-2 pr-3 text-right">{fmtNum(p.saves)}</td>
+                      <td className="py-2 pr-3 text-right">{fmtNum(isFB ? p.detail_clicks ?? 0 : p.saves)}</td>
+                      {isFB && <td className="py-2 pr-3 text-right">{fmtNum(p.impression)}</td>}
                       <td className="py-2 pr-3 text-right">{fmtNum(isTT ? p.plays : p.reach)}</td>
                       <td className="py-2 pr-3 text-right font-semibold">{fmtNum(p.engagement)}</td>
                       <td className="py-2 pr-3 text-right">{fmtPct(p.engagement_rate)}</td>

@@ -9,7 +9,7 @@ const UpdateSchema = z.object({
   id: z.number().int().positive(),
   name: z.string().trim().min(1).max(120),
   handle: z.string().trim().min(1).max(80).regex(/^[a-zA-Z0-9._-]+$/, "Handle hanya boleh huruf, angka, . _ -"),
-  platform: z.enum(["instagram", "tiktok"]),
+  platform: z.enum(["instagram", "tiktok", "facebook"]),
   initial_followers: z.number().int("Initial followers harus bilangan bulat").min(0, "Initial followers tidak boleh negatif").max(2_147_483_647),
 });
 

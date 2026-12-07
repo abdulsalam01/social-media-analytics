@@ -11,7 +11,7 @@ import { requirePageRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-function normalizeLink(link: string | null, platform: "instagram" | "tiktok"): string | null {
+function normalizeLink(link: string | null, platform: "instagram" | "tiktok" | "facebook"): string | null {
   if (!link) return null;
   const t = link.trim();
   if (/^https?:\/\//i.test(t)) return t;
@@ -98,7 +98,7 @@ export default async function ContentDetailPage({
           <div className="mt-4 flex items-center gap-2 flex-wrap">
             {externalUrl ? (
               <a href={externalUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 bg-white text-brand-700 hover:bg-brand-50 rounded-lg px-4 py-2 text-sm font-medium shadow-sm">
-                <ExternalLink className="w-4 h-4" /> Buka Post Asli di {isTT ? "TikTok" : "Instagram"}
+                <ExternalLink className="w-4 h-4" /> Buka Post Asli di {isTT ? "TikTok" : account.platform === "facebook" ? "Facebook" : "Instagram"}
               </a>
             ) : (
               <div className="text-xs opacity-80 italic">Link post asli belum diisi</div>
@@ -116,10 +116,10 @@ export default async function ContentDetailPage({
               hint={rateHint}
               tone="green"
             />
-            <MetricBlock icon={<Heart className="w-4 h-4" />} label="Likes" value={fmtNum(content.likes)} tone="pink" />
+            <MetricBlock icon={<Heart className="w-4 h-4" />} label={account.platform === "facebook" ? "Tanggapan" : "Likes"} value={fmtNum(content.likes)} tone="pink" />
             <MetricBlock icon={<MessageCircle className="w-4 h-4" />} label="Comments" value={fmtNum(content.comments)} tone="brand" />
             <MetricBlock icon={<Share2 className="w-4 h-4" />} label="Shares" value={fmtNum(content.shares)} tone="green" />
-            <MetricBlock icon={<Bookmark className="w-4 h-4" />} label="Saves" value={fmtNum(content.saves)} tone="amber" />
+            <MetricBlock icon={<Bookmark className="w-4 h-4" />} label={account.platform === "facebook" ? "Klik detail" : "Saves"} value={fmtNum(account.platform === "facebook" ? content.detail_clicks ?? 0 : content.saves)} tone="amber" />
             {isTT && <>
               <MetricBlock icon={<Clock className="w-4 h-4" />} label="Waktu tonton rata-rata" value={content.avg_watch_seconds === null ? "—" : content.avg_watch_seconds.toLocaleString("id-ID") + " detik"} tone="brand" />
               <MetricBlock icon={<Play className="w-4 h-4" />} label="Menonton secara utuh" value={content.completion_pct === null ? "—" : content.completion_pct.toLocaleString("id-ID") + "%"} tone="green" />
@@ -132,7 +132,7 @@ export default async function ContentDetailPage({
                 <MetricBlock icon={<Eye className="w-4 h-4" />} label="Impression" value={fmtNum(content.impression)} tone="brand" />
               </>
             )}
-            {!isTT && (
+            {account.platform === "instagram" && (
               <>
                 <MetricBlock icon={<Users className="w-4 h-4" />} label="Profile Visit" value={fmtNum(content.profile_visit)} tone="green" />
                 <MetricBlock icon={<Users className="w-4 h-4" />} label="Follow Baru" value={fmtNum(content.follows)} tone="pink" />

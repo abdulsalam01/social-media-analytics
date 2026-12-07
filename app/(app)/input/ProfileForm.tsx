@@ -7,6 +7,7 @@ import { useToast } from "@/components/Toast";
 import type { Account } from "@/lib/db";
 import { todayISO, cn, fmtNum } from "@/lib/utils";
 import { DailyFields, readDaily } from "@/components/TikTokFields";
+import FacebookDailyFields, { facebookDaily } from "@/components/FacebookDailyFields";
 import DateField from "@/components/DateField";
 
 export default function ProfileForm({ account }: { account: Account }) {
@@ -24,7 +25,7 @@ export default function ProfileForm({ account }: { account: Account }) {
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const form = e.currentTarget as HTMLFormElement;
-    const metrics = isTT ? readDaily(new FormData(form)) : {};
+    const metrics = isTT ? readDaily(new FormData(form)) : account.platform === "facebook" ? facebookDaily(new FormData(form)) : {};
     start(async () => {
       const res = await saveProfileInsight({
         ...metrics,
@@ -49,7 +50,7 @@ export default function ProfileForm({ account }: { account: Account }) {
       <div className="rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-sm px-4 py-3 flex items-start gap-2">
         <Info className="w-4 h-4 mt-0.5 shrink-0" />
         <div>
-          Buka {account.platform === "instagram" ? "Instagram → Insight → Overview" : "TikTok → Analytics → Overview"} lalu catat angka harian dari tanggal yang dipilih.
+          Buka {account.platform === "instagram" ? "Instagram → Insight → Overview" : account.platform === "facebook" ? "Meta Business Suite → Insight" : "TikTok → Analytics → Overview"} lalu catat angka harian dari tanggal yang dipilih.
         </div>
       </div>
 
@@ -97,13 +98,13 @@ export default function ProfileForm({ account }: { account: Account }) {
           </div>
         </div>
         <div>
-          <label className="label">{isTT ? "Video Views Per Day" : "Visit Per Day"}</label>
+          <label className="label">{isTT ? "Video Views Per Day" : account.platform === "facebook" ? "Kunjungan harian" : "Visit Per Day"}</label>
           <input type="number" min="0" className="input" value={visit} onChange={(e) => setVisit(e.target.value)} placeholder="0" />
         </div>
-        <div>
+        {account.platform === "facebook" ? <FacebookDailyFields /> : <div>
           <label className="label">{isTT ? "Profile Views Per Day" : "Reach Per Day"}</label>
           <input type="number" min="0" className="input" value={reach} onChange={(e) => setReach(e.target.value)} placeholder="0" />
-        </div>
+        </div>}
       </div>
 
       <div className="flex justify-end gap-3">

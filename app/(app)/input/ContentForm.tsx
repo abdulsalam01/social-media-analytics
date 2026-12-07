@@ -23,6 +23,7 @@ type Row = {
   follows: string;
   reach: string;
   impression: string;
+  detail_clicks: string;
   plays: string;
 };
 
@@ -40,6 +41,7 @@ const emptyRow = (rowKey = 0): Row => ({
   follows: "",
   reach: "",
   impression: "",
+  detail_clicks: "",
   plays: "",
 });
 
@@ -80,6 +82,7 @@ export default function ContentForm({ account }: { account: Account }) {
         follows: Number(r.follows || 0),
         reach: Number(r.reach || 0),
         impression: Number(r.impression || 0),
+        ...(account.platform === "facebook" ? { detail_clicks: Number(r.detail_clicks || 0) } : {}),
         plays: Number(r.plays || 0),
       }));
       const res = await saveContentRows(payload);
@@ -128,19 +131,20 @@ export default function ContentForm({ account }: { account: Account }) {
                 <input className="input" value={r.link} onChange={(e) => updateRow(i, { link: e.target.value })} placeholder="https://..." />
               </div>
               {isTT && <RetentionFields prefix={"row" + r.rowKey} />}
-              <NumField label="Like" value={r.likes} onChange={(v) => updateRow(i, { likes: v })} />
-              <NumField label="Comment" value={r.comments} onChange={(v) => updateRow(i, { comments: v })} />
-              <NumField label="Share" value={r.shares} onChange={(v) => updateRow(i, { shares: v })} />
-              <NumField label="Save" value={r.saves} onChange={(v) => updateRow(i, { saves: v })} />
-              <NumField label="Repost" value={r.reposts} onChange={(v) => updateRow(i, { reposts: v })} />
+              {account.platform === "facebook" && <NumField label="Klik detail" value={r.detail_clicks} onChange={(v) => updateRow(i, { detail_clicks: v })} />}
+              <NumField label={account.platform === "facebook" ? "Tanggapan" : "Like"} value={r.likes} onChange={(v) => updateRow(i, { likes: v })} />
+              <NumField label={account.platform === "facebook" ? "Komentar" : "Comment"} value={r.comments} onChange={(v) => updateRow(i, { comments: v })} />
+              <NumField label={account.platform === "facebook" ? "Frekuensi dibagikan" : "Share"} value={r.shares} onChange={(v) => updateRow(i, { shares: v })} />
+              {account.platform !== "facebook" && <NumField label="Save" value={r.saves} onChange={(v) => updateRow(i, { saves: v })} />}
+              {account.platform !== "facebook" && <NumField label="Repost" value={r.reposts} onChange={(v) => updateRow(i, { reposts: v })} />}
               {isTT ? (
                 <NumField label="Play (Video Plays)" value={r.plays} onChange={(v) => updateRow(i, { plays: v })} />
               ) : (
                 <>
-                  <NumField label="Reach" value={r.reach} onChange={(v) => updateRow(i, { reach: v })} />
-                  <NumField label="Impression" value={r.impression} onChange={(v) => updateRow(i, { impression: v })} />
-                  <NumField label="Profile Visit" value={r.profile_visit} onChange={(v) => updateRow(i, { profile_visit: v })} />
-                  <NumField label="Follow" value={r.follows} onChange={(v) => updateRow(i, { follows: v })} />
+                  <NumField label={account.platform === "facebook" ? "Reach / Pemirsa" : "Reach"} value={r.reach} onChange={(v) => updateRow(i, { reach: v })} />
+                  <NumField label={account.platform === "facebook" ? "Impression / Tayangan" : "Impression"} value={r.impression} onChange={(v) => updateRow(i, { impression: v })} />
+                  {account.platform !== "facebook" && <NumField label="Profile Visit" value={r.profile_visit} onChange={(v) => updateRow(i, { profile_visit: v })} />}
+                  {account.platform !== "facebook" && <NumField label="Follow" value={r.follows} onChange={(v) => updateRow(i, { follows: v })} />}
                 </>
               )}
             </div>

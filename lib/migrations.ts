@@ -1,3 +1,4 @@
+import { migrateFacebook } from "./facebook-migration";
 import { tiktokColumns } from "./tiktok-columns";
 import type { Client } from "@libsql/client";
 
@@ -18,7 +19,7 @@ const TABLE_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS accounts (
      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
      name               TEXT NOT NULL,
-     platform           TEXT NOT NULL CHECK(platform IN ('instagram','tiktok')),
+     platform           TEXT NOT NULL CHECK(platform IN ('instagram','tiktok','facebook')),
      handle             TEXT NOT NULL,
      initial_followers  INTEGER NOT NULL DEFAULT 0,
      scrape_enabled     INTEGER NOT NULL DEFAULT 0,
@@ -225,6 +226,8 @@ export function ensureSchema(client: Client): Promise<void> {
 
   migrationPromise = (async () => {
     await client.batch([...TABLE_STATEMENTS], "write");
+
+    await migrateFacebook(client);
 
     const columnsByTable = new Map<string, Set<string>>();
     const alterStatements: string[] = [];

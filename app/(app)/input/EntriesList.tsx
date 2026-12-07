@@ -7,6 +7,7 @@ import type { Account } from "@/lib/db";
 import { fmtDate, fmtNum, fmtPct, fmtRelative, fmtDateTime, cn } from "@/lib/utils";
 import { useToast } from "@/components/Toast";
 import { DailyFields, readDaily, RetentionFields, readRetention } from "@/components/TikTokFields";
+import FacebookDailyFields, { facebookDaily } from "@/components/FacebookDailyFields";
 import DateField from "@/components/DateField";
 import {
   deleteProfileInsight, deleteContentInsight,
@@ -14,13 +15,15 @@ import {
 } from "./actions";
 
 type Profile = {
-  daily_likes: number | null; daily_comments: number | null; daily_shares: number | null;
+  daily_impressions: number | null; daily_interactions: number | null;
+    daily_likes: number | null; daily_comments: number | null; daily_shares: number | null;
   id: number; date: string; visit_per_day: number; reach_per_day: number;
   followers: number; followers_growth: number; new_followers: number;
   created_at: string; updated_at: string;
 };
 type Content = {
-  avg_watch_seconds: number | null; completion_pct: number | null;
+  detail_clicks: number | null;
+    avg_watch_seconds: number | null; completion_pct: number | null;
   id: number; post_date: string; title: string | null; link: string | null; likes: number; comments: number; shares: number; saves: number;
   reposts: number; reach: number; plays: number; engagement: number; engagement_rate: number;
   profile_visit: number; follows: number; impression: number; created_at: string; updated_at: string;
@@ -142,7 +145,7 @@ function ProfileTable({ account, entries, total, page, pageSize, isTT }: {
               <th className="px-5 py-3 text-right">Followers (Total)</th>
               <th className="px-5 py-3 text-right">Delta</th>
               <th className="px-5 py-3 text-right">{isTT ? "Video Views" : "Visit"}</th>
-              <th className="px-5 py-3 text-right">{isTT ? "Profile Views" : "Reach"}</th>
+              <th className="px-5 py-3 text-right">{account.platform === "facebook" ? "Tayangan harian" : isTT ? "Profile Views" : "Reach"}</th>
               <th className="px-5 py-3">Ditambah</th>
               <th className="px-5 py-3">Diubah</th>
               <th className="px-5 py-3 text-right">Aksi</th>
@@ -163,7 +166,7 @@ function ProfileTable({ account, entries, total, page, pageSize, isTT }: {
                   </span>
                 </td>
                 <td className="px-5 py-2.5 text-right text-slate-600">{fmtNum(e.visit_per_day)}</td>
-                <td className="px-5 py-2.5 text-right text-slate-600">{fmtNum(e.reach_per_day)}</td>
+                <td className="px-5 py-2.5 text-right text-slate-600">{fmtNum(account.platform === "facebook" ? e.daily_impressions ?? 0 : e.reach_per_day)}</td>
                 <td className="px-5 py-2.5 text-xs text-slate-500" title={fmtDateTime(e.created_at)}>{fmtRelative(e.created_at)}</td>
                 <td className="px-5 py-2.5 text-xs text-slate-500" title={fmtDateTime(e.updated_at)}>
                   {e.updated_at !== e.created_at ? fmtRelative(e.updated_at) : <span className="text-slate-300">—</span>}
@@ -208,7 +211,7 @@ function EditProfileModal({ account, entry, isTT, onClose }: { account: Account;
     const data = new FormData(e.currentTarget as HTMLFormElement);
     start(async () => {
       const res = await updateProfileInsight({
-        ...(isTT ? readDaily(data) : {}),
+        ...(isTT ? readDaily(data) : account.platform === "facebook" ? facebookDaily(data) : {}),
         id: entry.id,
         account_id: account.id,
         date,
@@ -234,8 +237,8 @@ function EditProfileModal({ account, entry, isTT, onClose }: { account: Account;
             <input type="number" className="input" value={delta} onChange={(e) => setDelta(e.target.value)} placeholder="Contoh: 15 atau -3" />
             <div className="hint !mt-0.5">Total otomatis dari akumulasi.</div>
           </div>
-          <div><label className="label !text-xs">{isTT ? "Video Views" : "Visit Per Day"}</label><input type="number" min="0" className="input" value={visit} onChange={(e) => setVisit(e.target.value)} /></div>
-          <div><label className="label !text-xs">{isTT ? "Profile Views" : "Reach Per Day"}</label><input type="number" min="0" className="input" value={reach} onChange={(e) => setReach(e.target.value)} /></div>
+          <div><label className="label !text-xs">{isTT ? "Video Views" : account.platform === "facebook" ? "Kunjungan harian" : "Visit Per Day"}</label><input type="number" min="0" className="input" value={visit} onChange={(e) => setVisit(e.target.value)} /></div>
+          {account.platform === "facebook" ? <FacebookDailyFields values={entry} /> : <div><label className="label !text-xs">{isTT ? "Profile Views" : "Reach Per Day"}</label><input type="number" min="0" className="input" value={reach} onChange={(e) => setReach(e.target.value)} /></div>}
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={onClose}>Batal</button>
@@ -347,6 +350,7 @@ function EditContentModal({ account, entry, isTT, onClose }: { account: Account;
     reposts: String(entry.reposts ?? 0),
     follows: String(entry.follows), reach: String(entry.reach),
     impression: String(entry.impression), plays: String(entry.plays),
+    detail_clicks: String(entry.detail_clicks ?? ""),
     profile_visit: String(entry.profile_visit),
   });
   const [pending, start] = useTransition();
@@ -375,6 +379,7 @@ function EditContentModal({ account, entry, isTT, onClose }: { account: Account;
         follows: Number(f.follows || 0),
         reach: Number(f.reach || 0),
         impression: Number(f.impression || 0),
+        ...(account.platform === "facebook" ? { detail_clicks: Number(f.detail_clicks || 0) } : {}),
         plays: Number(f.plays || 0),
       });
       if (!res.ok) return toast("error", res.error);
@@ -392,19 +397,20 @@ function EditContentModal({ account, entry, isTT, onClose }: { account: Account;
           <div className="col-span-2"><label className="label !text-xs">Judul (opsional)</label><input className="input" value={f.title} onChange={(e) => up("title", e.target.value)} placeholder="Promo Ramadan Diskon 50%" maxLength={200} /></div>
           <div className="col-span-4"><label className="label !text-xs">Link</label><input className="input" value={f.link} onChange={(e) => up("link", e.target.value)} placeholder="https://..." /></div>
           {isTT && <RetentionFields values={entry} prefix="edit" />}
-          <NumField label="Like" v={f.likes} on={(v) => up("likes", v)} />
-          <NumField label="Comment" v={f.comments} on={(v) => up("comments", v)} />
-          <NumField label="Share" v={f.shares} on={(v) => up("shares", v)} />
-          <NumField label="Save" v={f.saves} on={(v) => up("saves", v)} />
-          <NumField label="Repost" v={f.reposts} on={(v) => up("reposts", v)} />
+          {account.platform === "facebook" && <NumField label="Klik detail" v={f.detail_clicks} on={(v) => up("detail_clicks", v)} />}
+              <NumField label={account.platform === "facebook" ? "Tanggapan" : "Like"} v={f.likes} on={(v) => up("likes", v)} />
+          <NumField label={account.platform === "facebook" ? "Komentar" : "Comment"} v={f.comments} on={(v) => up("comments", v)} />
+          <NumField label={account.platform === "facebook" ? "Frekuensi dibagikan" : "Share"} v={f.shares} on={(v) => up("shares", v)} />
+          {account.platform !== "facebook" && <NumField label="Save" v={f.saves} on={(v) => up("saves", v)} />}
+          {account.platform !== "facebook" && <NumField label="Repost" v={f.reposts} on={(v) => up("reposts", v)} />}
           {isTT ? (
             <NumField label="Plays" v={f.plays} on={(v) => up("plays", v)} />
           ) : (
             <>
-              <NumField label="Reach" v={f.reach} on={(v) => up("reach", v)} />
-              <NumField label="Impression" v={f.impression} on={(v) => up("impression", v)} />
-              <NumField label="Profile Visit" v={f.profile_visit} on={(v) => up("profile_visit", v)} />
-              <NumField label="Follow" v={f.follows} on={(v) => up("follows", v)} />
+              <NumField label={account.platform === "facebook" ? "Reach / Pemirsa" : "Reach"} v={f.reach} on={(v) => up("reach", v)} />
+              <NumField label={account.platform === "facebook" ? "Impression / Tayangan" : "Impression"} v={f.impression} on={(v) => up("impression", v)} />
+              {account.platform !== "facebook" && <NumField label="Profile Visit" v={f.profile_visit} on={(v) => up("profile_visit", v)} />}
+              {account.platform !== "facebook" && <NumField label="Follow" v={f.follows} on={(v) => up("follows", v)} />}
             </>
           )}
         </div>

@@ -508,6 +508,7 @@ export async function runScrapeForPost(postId: number, userId?: number): Promise
   );
   if (!account) return { post_id: postId, status: "error", matched: false, error: "Account not found" };
 
+  if (account.platform === "facebook") return { post_id: postId, status: "error", matched: false, error: "Facebook menggunakan input manual" };
   const latestProfile = await dbGet<{ followers: number }>(
     `SELECT followers FROM profile_insight
      WHERE account_id = ? ORDER BY date DESC, id DESC LIMIT 1`,

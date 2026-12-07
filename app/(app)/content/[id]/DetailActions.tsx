@@ -36,6 +36,7 @@ export default function DetailActions({
     reach: String(content.reach),
     impression: String(content.impression),
     plays: String(content.plays),
+    detail_clicks: String(content.detail_clicks ?? ""),
     profile_visit: String(content.profile_visit),
   });
 
@@ -61,6 +62,7 @@ export default function DetailActions({
         follows: Number(f.follows || 0),
         reach: Number(f.reach || 0),
         impression: Number(f.impression || 0),
+        ...(account.platform === "facebook" ? { detail_clicks: Number(f.detail_clicks || 0) } : {}),
         plays: Number(f.plays || 0),
       });
       if (!res.ok) return toast("error", res.error);
@@ -113,19 +115,20 @@ export default function DetailActions({
                 <input className="input" value={f.link} onChange={(e) => up("link", e.target.value)} placeholder="https://..." />
               </div>
               {isTT && <RetentionFields values={content} />}
-              <NumField label="Like" v={f.likes} on={(v) => up("likes", v)} />
-              <NumField label="Comment" v={f.comments} on={(v) => up("comments", v)} />
-              <NumField label="Share" v={f.shares} on={(v) => up("shares", v)} />
-              <NumField label="Save" v={f.saves} on={(v) => up("saves", v)} />
-              <NumField label="Repost" v={f.reposts} on={(v) => up("reposts", v)} />
+              {account.platform === "facebook" && <NumField label="Klik detail" v={f.detail_clicks} on={(v) => up("detail_clicks", v)} />}
+              <NumField label={account.platform === "facebook" ? "Tanggapan" : "Like"} v={f.likes} on={(v) => up("likes", v)} />
+              <NumField label={account.platform === "facebook" ? "Komentar" : "Comment"} v={f.comments} on={(v) => up("comments", v)} />
+              <NumField label={account.platform === "facebook" ? "Frekuensi dibagikan" : "Share"} v={f.shares} on={(v) => up("shares", v)} />
+              {account.platform !== "facebook" && <NumField label="Save" v={f.saves} on={(v) => up("saves", v)} />}
+              {account.platform !== "facebook" && <NumField label="Repost" v={f.reposts} on={(v) => up("reposts", v)} />}
               {isTT ? (
                 <NumField label="Plays" v={f.plays} on={(v) => up("plays", v)} />
               ) : (
                 <>
-                  <NumField label="Reach" v={f.reach} on={(v) => up("reach", v)} />
-                  <NumField label="Impression" v={f.impression} on={(v) => up("impression", v)} />
-                  <NumField label="Profile Visit" v={f.profile_visit} on={(v) => up("profile_visit", v)} />
-                  <NumField label="Follow" v={f.follows} on={(v) => up("follows", v)} />
+                  <NumField label={account.platform === "facebook" ? "Reach / Pemirsa" : "Reach"} v={f.reach} on={(v) => up("reach", v)} />
+                  <NumField label={account.platform === "facebook" ? "Impression / Tayangan" : "Impression"} v={f.impression} on={(v) => up("impression", v)} />
+                  {account.platform !== "facebook" && <NumField label="Profile Visit" v={f.profile_visit} on={(v) => up("profile_visit", v)} />}
+                  {account.platform !== "facebook" && <NumField label="Follow" v={f.follows} on={(v) => up("follows", v)} />}
                 </>
               )}
             </div>

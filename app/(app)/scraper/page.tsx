@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function ScraperPage() {
   const user = await requirePageRole(["admin", "editor"]);
   const accessibleAccounts = await getAccessibleAccounts(user);
-  const accountIds = accessibleAccounts.map((account) => account.id);
+  const accountIds = accessibleAccounts.filter(a => a.platform !== "facebook").map((account) => account.id);
   const placeholders = accountIds.map(() => "?").join(",");
   const accounts = accountIds.length ? await dbAll(
     `SELECT a.id, a.name, a.handle, a.platform, a.scrape_enabled,

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Flag, Instagram, Music2, Trash2, Save, AlertTriangle, TrendingDown, TrendingUp, Users } from "lucide-react";
+import { ArrowRight, Flag, Facebook, Instagram, Music2, Trash2, Save, AlertTriangle, TrendingDown, TrendingUp, Users } from "lucide-react";
 import { cn, fmtNum } from "@/lib/utils";
 import { updateAccount, deleteAccount } from "../../actions";
 import { useToast } from "@/components/Toast";
@@ -19,7 +19,7 @@ export default function EditAccountForm({
 }) {
   const [name, setName] = useState(account.name);
   const [handle, setHandle] = useState(account.handle);
-  const [platform, setPlatform] = useState<"instagram" | "tiktok">(account.platform);
+  const [platform, setPlatform] = useState<"instagram" | "tiktok" | "facebook">(account.platform);
   const [initialFollowers, setInitialFollowers] = useState(String(account.initial_followers));
   const [confirm, setConfirm] = useState("");
   const [pending, start] = useTransition();
@@ -65,7 +65,7 @@ export default function EditAccountForm({
       <form onSubmit={onSave} className="space-y-5">
         <div>
           <label className="label">Platform</label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
               type="button"
               onClick={() => setPlatform("instagram")}
@@ -91,6 +91,10 @@ export default function EditAccountForm({
                 <Music2 className="w-5 h-5" />
               </div>
               <span className="font-semibold text-slate-900">TikTok</span>
+            </button>
+            <button type="button" aria-pressed={platform === "facebook"} onClick={() => setPlatform("facebook")}
+              className={cn("flex items-center gap-2 rounded-xl border-2 p-3 font-semibold", platform === "facebook" ? "border-brand-500 bg-brand-50" : "border-slate-200")}>
+              <Facebook className="h-5 w-5 text-blue-600" /> Facebook
             </button>
           </div>
         </div>

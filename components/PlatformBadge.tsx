@@ -2,6 +2,7 @@ import type { Platform } from "@/lib/db";
 import { cn } from "@/lib/utils";
 
 export default function PlatformBadge({ platform, size = "sm" }: { platform: Platform; size?: "sm" | "md" }) {
+  if (platform === "facebook") return <span className="rounded-full bg-blue-600 px-2.5 py-1 text-xs font-medium text-white">Facebook</span>;
   const isIG = platform === "instagram";
   return (
     <span

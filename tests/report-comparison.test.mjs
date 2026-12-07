@@ -44,6 +44,9 @@ before(async () => {
       (4, 1, '2026-01-04', 0, 0, 0, 0, 0, 0, 0, 0, 99999, 3400),
       (5, 1, '2026-01-05', 9999, 9999, 9999, 9999, 0, 0, 0, 0, 99999, 3400),
       (6, 2, '2026-01-03', 9999, 9999, 9999, 9999, 0, 0, 0, 0, 99999, 3400);
+    ALTER TABLE profile_insight ADD COLUMN daily_impressions INTEGER;
+    ALTER TABLE profile_insight ADD COLUMN daily_interactions INTEGER;
+    ALTER TABLE content_insight ADD COLUMN detail_clicks INTEGER;
     ALTER TABLE content_insight ADD COLUMN avg_watch_seconds REAL;
     ALTER TABLE content_insight ADD COLUMN completion_pct REAL;
     UPDATE content_insight SET avg_watch_seconds = 4.5, completion_pct = 0 WHERE id = 2;

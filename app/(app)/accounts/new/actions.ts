@@ -7,7 +7,7 @@ import { auditLog } from "@/lib/auth";
 const Schema = z.object({
   name: z.string().trim().min(1, "Nama akun wajib diisi").max(120),
   handle: z.string().trim().min(1, "Handle wajib diisi").max(80).regex(/^[a-zA-Z0-9._-]+$/, "Handle hanya boleh huruf, angka, . _ -"),
-  platform: z.enum(["instagram", "tiktok"]),
+  platform: z.enum(["instagram", "tiktok", "facebook"]),
   initial_followers: z.number().int("Initial followers harus bilangan bulat").min(0, "Initial followers tidak boleh negatif").max(2_147_483_647),
 });
 

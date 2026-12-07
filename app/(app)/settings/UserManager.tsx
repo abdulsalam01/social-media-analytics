@@ -173,7 +173,7 @@ function AccessEditor({ user, accounts, onClose }: { user: Row; accounts: Accoun
                 <input type="checkbox" className="mt-0.5" checked={selected.includes(account.id)} onChange={() => toggle(account.id)} disabled={pending} />
                 <span className="min-w-0">
                   <span className="block text-xs font-medium text-slate-800 truncate">{account.name}</span>
-                  <span className="block text-[11px] text-slate-500 truncate">{account.platform === "instagram" ? "IG" : "TikTok"} · @{account.handle}</span>
+                  <span className="block text-[11px] text-slate-500 truncate">{account.platform === "instagram" ? "IG" : account.platform === "facebook" ? "Facebook" : "TikTok"} · @{account.handle}</span>
                 </span>
               </label>
             ))}
